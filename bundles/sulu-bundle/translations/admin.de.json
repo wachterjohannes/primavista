@@ -1,4 +1,6 @@
 {
+    "sulu_admin.primavista.discarded_removed": "Speichern entfernt dies, der Server erlaubt es nicht:",
+    "sulu_admin.primavista.discarded": "Dieser Inhalt hat Elemente, die der Editor nicht behalten kann. Das Feld ist schreibgeschützt:",
     "sulu_admin.primavista.toolbar.label": "Formatierung",
     "sulu_admin.primavista.toolbar.undo": "Rückgängig",
     "sulu_admin.primavista.toolbar.redo": "Wiederholen",
@@ -52,6 +54,8 @@
     "sulu_admin.primavista.link.update": "Link aktualisieren",
     "sulu_admin.primavista.link.remove": "Link entfernen",
     "sulu_admin.primavista.link.edit": "Link bearbeiten",
+    "sulu_admin.primavista.inlineElement.apply": "Übernehmen",
+    "sulu_admin.primavista.inlineElement.remove": "Entfernen",
     "sulu_admin.primavista.link.cancel": "Abbrechen",
     "sulu_admin.text_editor": "Texteditor",
     "sulu_admin.primavista.toolbar.language": "Sprache",

@@ -3,13 +3,18 @@ import { createEditor, type InternalLinkDialogState, type PrimavistaEditor } fro
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   htmlToSuluValue,
+  describeDiscarded,
+  offersElement,
+  serverRemoves,
   stripParagraphs,
   SULU_DEFAULT_CONFIG,
   SULU_DEFAULT_FORMATS,
   SULU_MINI_CONFIG,
   suluConfigFromLegacyOptions,
+  suluElement,
   suluLinks,
   suluPlugins,
+  unallowedElements,
   suluPreset,
   suluTranslationKey,
   suluValueToHtml,
@@ -235,5 +240,80 @@ describe('enter mode and value mapping', () => {
 
   it('prefixes translation keys', () => {
     expect(suluTranslationKey('toolbar.bold')).toBe('sulu_admin.primavista.toolbar.bold');
+  });
+});
+
+describe('unallowedElements', () => {
+  const mark = { name: 'mark', schema: { elements: [{ tag: 'mark' }] } };
+  const aside = { name: 'aside', schema: { elements: [{ tag: 'aside' }, { tag: 'mark' }] } };
+
+  it('lists the elements the server does not allow, once', () => {
+    expect(unallowedElements([mark, aside], ['strong', 'aside'])).toEqual(['mark']);
+  });
+
+  it('is empty when every element is allowed or a plugin declares none', () => {
+    expect(unallowedElements([mark, { name: 'plain' }], ['mark'])).toEqual([]);
+  });
+});
+
+describe('offersElement', () => {
+  it('offers every element without a text editor config, as in Sulu 3.0', () => {
+    expect(offersElement({ hasConfig: false, config: { tags: ['p', 'strong'] } }, 'mark')).toBe(true);
+  });
+
+  it('follows the tag list of a real config, as in Sulu 3.1', () => {
+    expect(offersElement({ hasConfig: true, config: { tags: ['p', 'mark'] } }, 'mark')).toBe(true);
+    expect(offersElement({ hasConfig: true, config: { tags: ['p'] } }, 'mark')).toBe(false);
+  });
+
+  it('offers the element when a config lists no tags', () => {
+    expect(offersElement({ hasConfig: true, config: {} }, 'mark')).toBe(true);
+  });
+});
+
+describe('suluElement', () => {
+  const plugins = [
+    suluElement({ tag: 'mark', class: 'yellow', label: 'Highlight' }),
+    suluElement({ tag: 'aside', class: 'note', attributes: ['data-tone'], label: 'Note', kind: 'block' }),
+    suluElement({ tag: 'div', class: 'newsletter', label: 'Newsletter', kind: 'void' }),
+  ];
+
+  it('builds the kind the bundle config names and keeps its markup', () => {
+    expect(plugins.map((plugin) => plugin.schema?.elements?.[0]?.kind ?? 'inline')).toEqual(['inline', 'block', 'void']);
+    const { editor } = mount({ plugins: suluPlugins({ providers, plugins }), ...suluPreset() });
+    const html = '<aside class="note" data-tone="info"><p>A <mark class="yellow">b</mark></p></aside><div class="newsletter"></div><p>c</p>';
+    editor.setHtml(html);
+    expect(editor.getHtml()).toBe(html);
+  });
+
+  it('shows the label of a void element in the editor only', () => {
+    const { editor, container } = mount({ plugins: suluPlugins({ providers, plugins }) });
+    editor.setHtml('<div class="newsletter"></div>');
+    expect(container.querySelector('.newsletter')?.textContent).toBe('Newsletter');
+    expect(editor.getHtml()).toBe('<div class="newsletter"></div>');
+  });
+
+  it('survives enter_mode br', () => {
+    const { editor } = mount({ plugins: suluPlugins({ providers, plugins }), ...suluPreset() });
+    const html = '<aside class="note"><p>a</p><p>b</p></aside><p>c</p>';
+    editor.setHtml(suluValueToHtml(htmlToSuluValue(html, 'br'), 'br'));
+    expect(editor.getHtml()).toBe(html);
+  });
+});
+
+describe('discarded elements and the server', () => {
+  const allowed = { tags: ['p', 'mark'], attributes: ['title'] };
+
+  it('names an element and an attribute loss', () => {
+    expect(describeDiscarded({ tag: 'mark', className: 'yellow', count: 1 })).toBe('mark.yellow');
+    expect(describeDiscarded({ tag: 'h2', count: 1, attributes: ['id', 'lang'] })).toBe('h2[id lang]');
+  });
+
+  it('keeps what the server allows and removes the rest', () => {
+    const kept = { tag: 'mark', count: 1 };
+    const removedTag = { tag: 'iframe', count: 1 };
+    const removedAttribute = { tag: 'p', count: 1, attributes: ['id'] };
+    const keptAttribute = { tag: 'p', count: 1, attributes: ['title'] };
+    expect(serverRemoves([kept, removedTag, removedAttribute, keptAttribute], allowed)).toEqual([removedTag, removedAttribute]);
   });
 });

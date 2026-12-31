@@ -1,4 +1,4 @@
-import { $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
+import { mergeRegister } from '@lexical/utils';
 import {
   $createNodeSelection,
   $getNearestNodeFromDOMNode,
@@ -10,6 +10,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_LOW,
 } from 'lexical';
+import { $insertBlock } from '../blocks';
 import { icons } from '../icons';
 import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from '../nodes/HorizontalRuleNode';
 import type { PrimavistaPlugin } from '../types';
@@ -58,7 +59,7 @@ export function horizontalRule(): PrimavistaPlugin {
           editor.update(() => {
             const selection = $getSelection();
             if (!$isRangeSelection(selection)) return;
-            $insertNodeToNearestRoot($createHorizontalRuleNode());
+            $insertBlock($createHorizontalRuleNode());
           });
         },
       },

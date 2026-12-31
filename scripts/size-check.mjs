@@ -1,8 +1,8 @@
 /*
  * Reports raw and gzip sizes of the built files and fails when one grows
  * past its budget. Run after `pnpm build`. The budgets sit about 10 % above
- * the sizes after decisions 34, 36, 39 and 43 (terser, autoformat, paste
- * cleanup, block plugins), raise them on purpose, not to make CI green.
+ * the sizes after decisions 34, 36, 39, 43 and 51 (terser, autoformat, paste
+ * cleanup, block plugins, project elements), raise them on purpose, not to make CI green.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,12 +17,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * as soon as a package has a second entry point.
  */
 const BUDGETS = [
-  { file: 'bundles/ux-bundle/assets/dist/controller.js', raw: 485, gzip: 151 },
+  { file: 'bundles/ux-bundle/assets/dist/controller.js', raw: 495, gzip: 155 },
   { file: 'bundles/ux-bundle/assets/dist/primavista.css', raw: 11.5, gzip: 3.1 },
-  { file: 'packages/core/dist/index.js', raw: 130, gzip: 31, chunks: true },
+  { file: 'packages/core/dist/index.js', raw: 160, gzip: 36, chunks: true },
   { file: 'packages/react/dist/index.js', raw: 3.1, gzip: 1.05 },
-  { file: 'packages/sulu/dist/index.js', raw: 5.5, gzip: 1.9 },
-  { file: 'demo/assets/build/react-island.js', raw: 636, gzip: 202 },
+  { file: 'packages/sulu/dist/index.js', raw: 6.8, gzip: 2.3 },
+  { file: 'demo/assets/build/react-island.js', raw: 660, gzip: 208 },
 ];
 
 const kb = (bytes) => (bytes / 1024).toFixed(2);

@@ -1,4 +1,6 @@
 {
+    "sulu_admin.primavista.discarded_removed": "Saving removes this, the server does not allow it:",
+    "sulu_admin.primavista.discarded": "This content has elements the editor cannot keep, so the field is read only:",
     "sulu_admin.primavista.toolbar.label": "Formatting",
     "sulu_admin.primavista.toolbar.undo": "Undo",
     "sulu_admin.primavista.toolbar.redo": "Redo",
@@ -52,6 +54,8 @@
     "sulu_admin.primavista.link.update": "Update link",
     "sulu_admin.primavista.link.remove": "Remove link",
     "sulu_admin.primavista.link.edit": "Edit link",
+    "sulu_admin.primavista.inlineElement.apply": "Apply",
+    "sulu_admin.primavista.inlineElement.remove": "Remove",
     "sulu_admin.primavista.link.cancel": "Cancel",
     "sulu_admin.text_editor": "Text editor",
     "sulu_admin.primavista.toolbar.language": "Language",

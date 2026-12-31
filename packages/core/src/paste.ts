@@ -2,6 +2,8 @@ import { FORMAT_TAGS } from './html';
 import type { Alignment } from './plugins/alignment';
 import { DEFAULT_FORMATS, type InlineFormat } from './plugins/formatting';
 import type { ListTag } from './plugins/lists';
+import { elementMatches } from './nodes/match';
+import type { SchemaElement } from './types';
 
 /**
  * What survives `cleanPastedHtml`. The defaults match `defaultPlugins()`:
@@ -23,8 +25,8 @@ export interface CleanPastedHtmlOptions {
   links?: boolean;
   /**
    * Keep the editor's internal link element with `href`, `provider`, `target`,
-   * `title` and the validation attribute. `InternalLinkNode.tagName` and
-   * `InternalLinkNode.validationAttribute` in the editor.
+   * `title` and the validation attribute. The `internalLinks()` plugin of the
+   * editor decides the tag and the attribute name.
    */
   internalLink?: { tag: string; validationAttribute: string };
   /** Keep tables. Otherwise every cell becomes a paragraph. */
@@ -39,6 +41,8 @@ export interface CleanPastedHtmlOptions {
   codeBlock?: boolean;
   /** Keep `<hr>`. Otherwise it is dropped. */
   horizontalRule?: boolean;
+  /** Elements from the plugins' `schema`, kept with their listed attributes. */
+  elements?: ReadonlyArray<SchemaElement>;
 }
 
 interface Schema {
@@ -53,6 +57,7 @@ interface Schema {
   blockquote: boolean;
   codeBlock: boolean;
   horizontalRule: boolean;
+  elements: ReadonlyMap<string, ReadonlyArray<SchemaElement>>;
 }
 
 interface Context {
@@ -159,6 +164,7 @@ export function cleanPastedHtml(html: string, options: CleanPastedHtmlOptions = 
       blockquote: options.blockquote ?? false,
       codeBlock: options.codeBlock ?? false,
       horizontalRule: options.horizontalRule ?? false,
+      elements: groupElements(options.elements ?? []),
     },
     defaultLang: normalizeLang(doc.documentElement.getAttribute('lang')) ?? normalizeLang(doc.body.getAttribute('lang')),
   };
@@ -206,6 +212,7 @@ function walk(ctx: Context, node: Node, frame: Frame, state: State): void {
   else if (tag === 'td' || tag === 'th') cell(ctx, element, tag, frame, next);
   else if (tag === 'a') link(ctx, element, frame, next);
   else if (ctx.schema.internalLink && tag === ctx.schema.internalLink.tag) internalLink(ctx, element, frame, next);
+  else if (schemaSpecFor(ctx, element, tag)) schemaElement(ctx, element, schemaSpecFor(ctx, element, tag), frame, next);
   else if (CONTAINER_TAGS.has(tag)) container(ctx, element, frame, next);
   // Everything else is a wrapper: span, font, b, i, o:p, tbody and unknown elements.
   else walkChildren(ctx, element, frame, next);
@@ -228,7 +235,9 @@ function isDropped(element: HTMLElement, tag: string, style: Record<string, stri
 function nextState(ctx: Context, element: HTMLElement, tag: string, style: Record<string, string>, state: State): State {
   const formats = new Set(state.formats);
   // `<code>` inside `<pre>` is the code block itself, not inline code.
-  const tagFormat = state.pre && tag === 'code' ? undefined : TAG_FORMATS[tag];
+  // An element a plugin claims, such as a `kbd` helper, is not also the built-in code format.
+  const claimed = schemaSpecFor(ctx, element, tag) !== undefined;
+  const tagFormat = claimed || (state.pre && tag === 'code') ? undefined : TAG_FORMATS[tag];
   if (tagFormat) formats.add(tagFormat);
   // Google Docs wraps the whole clipboard content in `<b id="docs-internal-guid-…">`, which is not bold.
   if (element.id.startsWith('docs-internal-guid')) formats.delete('bold');
@@ -542,6 +551,46 @@ function internalLink(ctx: Context, element: HTMLElement, frame: Frame, state: S
     const value = element.getAttribute(name)?.trim();
     if (value) created.setAttribute(name, value);
   }
+  target.appendChild(created);
+  walkChildren(ctx, element, frameFor('text', created, frame), state);
+}
+
+function groupElements(elements: ReadonlyArray<SchemaElement>): ReadonlyMap<string, ReadonlyArray<SchemaElement>> {
+  const byTag = new Map<string, SchemaElement[]>();
+  for (const element of elements) byTag.set(element.tag, [...(byTag.get(element.tag) ?? []), element]);
+  return byTag;
+}
+
+/** The schema entry whose tag, class and required attributes fit the element. */
+function schemaSpecFor(ctx: Context, element: HTMLElement, tag: string): SchemaElement | undefined {
+  return ctx.schema.elements.get(tag)?.find((spec) => elementMatches(element, spec));
+}
+
+/** An element a plugin declared in its schema. Only the listed attributes survive. */
+function schemaElement(ctx: Context, element: HTMLElement, spec: SchemaElement | undefined, frame: Frame, state: State): void {
+  if (!spec) return;
+  const kind = spec.kind ?? 'inline';
+  const created = ctx.doc.createElement(spec.tag);
+  for (const name of spec.attributes ?? []) {
+    const value = element.getAttribute(name)?.trim();
+    if (value) created.setAttribute(name, value);
+  }
+  if (spec.className) created.classList.add(spec.className);
+  if (kind !== 'inline') {
+    // Blocks and placeholders only fit between blocks. Elsewhere only the content stays.
+    if (frame.kind !== 'flow') {
+      if (kind === 'block') container(ctx, element, frame, state);
+      return;
+    }
+    frame.element.appendChild(created);
+    frame.paragraph = null;
+    if (kind === 'block') walkChildren(ctx, element, frameFor('flow', created, frame, true), state);
+    return;
+  }
+  const target = inlineTarget(ctx, frame, state);
+  if (!target) return;
+  // Same reason as for internal links: Lexical treats unknown elements as blocks.
+  created.style.display = 'inline';
   target.appendChild(created);
   walkChildren(ctx, element, frameFor('text', created, frame), state);
 }

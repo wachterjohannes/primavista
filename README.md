@@ -40,6 +40,8 @@ Sulu, and many Symfony projects with it, ship CKEditor 5. Its license got strict
 - **CMS links.** Internal links are stored as `<internal-link href="id?query#anchor" provider="page">`, with a dialog hook so the host shows its own resource picker. External links carry target, title and rel. A balloon under the link offers preview, edit and unlink.
 - **Sulu drop-in.** `composer require primavista/sulu-bundle` and one import in the admin build replace CKEditor, Sulu itself stays untouched. `@primavista/sulu` keeps every Sulu detail out of the core: `suluPlugins()` builds Sulu's toolbar from a text editor config (Sulu 3.0 params and the 3.1 configs), `<sulu-link>` replaces `<internal-link>`, `suluPreset()` writes CKEditor-compatible markup (`figure.table`, `thead`, `&nbsp;`), the Sulu theme matches the admin, `stripParagraphs` and `wrapParagraphs` cover `enter_mode: br`. Clicked through in a running Sulu Admin, see the [screencast](docs/sulu-integration.md#screencast) and [docs/sulu-integration.md](docs/sulu-integration.md).
 - **Typing shortcuts and counts.** `autoformat()` turns `## `, `- `, `1. `, `**bold**` and friends into formatting while typing, limited to what the toolbar offers. `wordCount()` shows words and characters below the content with an optional soft limit.
+- **Your own elements.** `inlineElement()`, `blockElement()` and `voidElement()` add a `<mark>`, an `<aside>` or a widget placeholder without Lexical code. In Sulu a few lines of YAML do the same. See [docs/writing-extensions.md](docs/writing-extensions.md).
+- **No silent loss.** Markup the editor cannot write back is reported before the first save, in Sulu the field locks. A plugin that fails is skipped, the editor keeps running.
 - **Themes.** All colors and spacings are CSS variables. `themes/dark.css` and the Sulu theme in `@primavista/sulu` ship, a theme is a handful of overrides.
 - **Zero build in Symfony.** The Stimulus controller is one self-contained file served by AssetMapper. `composer require`, done.
 - **Translatable.** One `translate(key, fallback)` hook covers the toolbar and every form.
@@ -128,6 +130,38 @@ export const highlight: PrimavistaPlugin = {
 `isActive`, `isDisabled`, `isHidden` and `getValue` run inside `editor.read()`, so the `$` helpers work. Toolbar items are buttons, native selects or menus. `register(context)` runs once after mount and returns a cleanup function. `context.toolbar.openPanel()` shows a second toolbar row, `context.balloon.show()` a floating panel under an element in the content.
 
 A plugin declares what it offers in `allows` (`headings`, `lists`, `formats`, `alignments`), and every plugin gets the merged result as `context.allowed`. `autoformat` and paste cleanup follow it, so a replaced `headings({ levels: ['h2', 'h3'] })` also limits the typed shortcuts. Spreading a plugin keeps the declaration.
+
+### Inline elements without Lexical
+
+`inlineElement()` covers the common case of an inline element with a toolbar button, such as `<mark>` or `<abbr title>`. It creates the Lexical node, the import and export, paste handling and the schema entry. The extension has no Lexical code, so a Lexical update does not affect it.
+
+```ts
+import { inlineElement } from '@primavista/core';
+
+const highlight = inlineElement({ name: 'highlight', tag: 'mark', toolbar: { label: 'Highlight' } });
+const abbr = inlineElement({ name: 'abbr', tag: 'abbr', attributes: ['title'], toolbar: false });
+```
+
+`attributes` lists what is kept when HTML is loaded or pasted. With attributes the button opens a small form with one field per attribute: it wraps the selection with the values, and with the cursor inside an existing element it updates or removes that element. Field labels translate through `inlineElement.<name>.<attribute>`, the buttons through `inlineElement.apply` and `inlineElement.remove`. An element with all values empty is not created. `className` is written on every element and also required when loading or pasting, `requires` lists attributes an element must have. Common tags such as `span` or `div` need one of the two, otherwise the helper throws, so `<span lang>` and other content stay untouched. Two helpers may share a tag when their classes differ. `toolbar: false` registers the element without a button. A plugin declares the markup it writes in `schema`, and `getSchema(plugins)` returns the merged list as JSON for a server-side sanitizer. Paste cleanup keeps exactly these elements. `examples/inline-helper` is a complete extension.
+
+### Blocks and placeholders without Lexical
+
+`blockElement()` wraps whole blocks, like `blockquote()` does: `<aside><p>…</p></aside>`. The button wraps the selected blocks or unwraps them, loose text inside becomes a paragraph, Enter on an empty last paragraph leaves the element. `voidElement()` is a block without content, such as `<div data-widget="newsletter"></div>`. A click selects it, Backspace removes it, the button inserts it with the `defaults` as attributes. `render` fills the element in the editor, for example with a preview, and the exported HTML stays the bare element.
+
+```ts
+import { blockElement, voidElement } from '@primavista/core';
+
+const note = blockElement({ name: 'note', tag: 'aside', className: 'note', toolbar: { label: 'Note' } });
+const newsletter = voidElement({
+  name: 'newsletter',
+  tag: 'div',
+  defaults: { 'data-widget': 'newsletter' },
+  render: (element) => { element.textContent = 'Newsletter sign-up'; },
+  toolbar: { label: 'Newsletter' },
+});
+```
+
+Both declare their element in `schema` with `kind: 'block'` or `'void'`, so paste cleanup keeps them. For actions on the content the editor has `insertText(text)`, `insertHtml(html)`, `getSelectedText()` and `toggleFormat('bold')`, all undoable. `getSelection()` returns what is selected in HTML terms (`collapsed`, `text`, `formats`, `block` and the `ancestors` with their attributes), and works inside `isActive`, `isDisabled` and `getValue` of a toolbar item, so a plugin sets its own pressed state without Lexical. The `selectionchange` event fires with the same object when the selection moves or changes what it covers. `examples/block-helper` is a complete extension.
 
 ### Block quote, code block, horizontal rule
 
@@ -234,21 +268,23 @@ Activate it with `theme: 'brand'`. `@primavista/sulu/sulu.css` reproduces Sulu A
 
 ## Translations
 
-`createEditor(host, { translate: (key, fallback) => t(key) ?? fallback })` translates toolbar labels (`toolbar.<id>`, `toolbar.<id>.<option>`), the link forms (`link.url`, `link.target`, `link.add`, …) and the word count (`wordCount.words`, `wordCount.characters`, `wordCount.overLimit`). The React component takes the same `translate` prop. The full key set with English and German strings is in [docs/sulu/translations](docs/sulu/translations).
+`createEditor(host, { translate: (key, fallback) => t(key) ?? fallback })` translates toolbar labels (`toolbar.<id>`, `toolbar.<id>.<option>`), the link forms (`link.url`, `link.target`, `link.add`, …) and the word count (`wordCount.words`, `wordCount.characters`, `wordCount.overLimit`). The React component takes the same `translate` prop. The full key set with English and German strings is in [bundles/sulu-bundle/translations](bundles/sulu-bundle/translations).
 
 ## Sizes
 
 | File | Size | Gzip |
 |---|---|---|
-| `bundles/ux-bundle/assets/dist/controller.js` (core, Lexical, tables, links, Markdown shortcuts, paste cleanup, block plugins) | 445 KB | 138 KB |
-| `packages/core/dist/index.js` (Lexical external, not minified) | 118 KB | 28 KB |
-| `packages/sulu/dist/index.js` (not minified) | 5 KB | 2 KB |
+| `bundles/ux-bundle/assets/dist/controller.js` (core, Lexical, tables, links, Markdown shortcuts, paste cleanup, block plugins, element helpers) | 490 KB | 151 KB |
+| `packages/core/dist/index.js` (Lexical external, not minified) | 155 KB | 35 KB |
+| `packages/sulu/dist/index.js` (not minified) | 6 KB | 2 KB |
 
-`pnpm size` checks these files against a budget after `pnpm build`, CI fails when one grows past it. What the controller contains is in decision 34 of [DECISIONS.md](DECISIONS.md), autoformat, paste cleanup and the block plugins added 26 KB, 11 KB and 5 KB (decisions 36, 39 and 43).
+`pnpm size` checks these files against a budget after `pnpm build`, CI fails when one grows past it. What the controller contains is in decision 34 of [DECISIONS.md](DECISIONS.md), autoformat, paste cleanup and the block plugins added 26 KB, 11 KB and 5 KB (decisions 36, 39 and 43), the element helpers and editor commands about 40 KB (decision 46).
 
 ## Documentation
 
 - [docs/sulu-integration.md](docs/sulu-integration.md): replacing CKEditor 5 in Sulu Admin with the bundle, step by step, with a screencast.
+- [docs/writing-extensions.md](docs/writing-extensions.md): adding your own elements and plugins, in three levels.
+- [UPGRADE.md](UPGRADE.md): what a Lexical update means for extension authors.
 - [docs/sulu-requirements.md](docs/sulu-requirements.md): what Sulu uses from CKEditor, read from the source.
 - [bundles/sulu-bundle](bundles/sulu-bundle): the Sulu bundle with the adapter and its Jest test.
 - [RESEARCH.md](RESEARCH.md): the editor landscape and the Symfony UX conventions.

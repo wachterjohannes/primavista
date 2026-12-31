@@ -39,8 +39,11 @@ interface PrimavistaPlugin {
   theme?: EditorThemeClasses;
   register?(context: PluginContext): (() => void) | void;
   toolbar?: ToolbarItem[];
+  schema?: PluginSchema;     // the markup the plugin writes, read by paste cleanup and the server check
 }
 ```
+
+For an element of your own start with `inlineElement()`, `blockElement()` or `voidElement()`, they need no Lexical code. See [Writing an extension](../../docs/writing-extensions.md).
 
 Toolbar items are buttons, native selects or menus. Their state callbacks run inside `editor.read()`. See the repository README for a full example and for the link dialog contract.
 

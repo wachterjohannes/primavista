@@ -2,6 +2,8 @@ import { $generateHtmlFromNodes, $generateNodesFromDOM } from '@lexical/html';
 import {
   $createParagraphNode,
   $getRoot,
+  $getSelection,
+  $isRangeSelection,
   $isDecoratorNode,
   $isElementNode,
   $isParagraphNode,
@@ -13,7 +15,7 @@ import {
 } from 'lexical';
 import { $isTableCellNode, $isTableNode, $isTableRowNode, TableCellNode, TableNode, TableRowNode } from '@lexical/table';
 import { $isCodeNode, CodeNode } from '@lexical/code-core';
-import { InternalLinkNode } from './nodes/InternalLinkNode';
+import { internalLinkClassOf } from './nodes/InternalLinkNode';
 import type { HtmlOptions } from './types';
 
 /** Update tag used by `setHtml`, so listeners can tell programmatic loads from user edits. */
@@ -178,8 +180,26 @@ function cleanExportedDom(container: HTMLElement, themeClassNames: ReadonlySet<s
   }
 }
 
+/**
+ * Must run inside `editor.update()`. Inserts HTML at the selection, or at the
+ * end of the document without one. Block content lands between blocks, inline
+ * content inside the current paragraph.
+ */
+export function $insertHtml(editor: LexicalEditor, html: string, inlineTags: ReadonlyArray<string> = []): void {
+  const dom = new DOMParser().parseFromString(html.trim(), 'text/html');
+  normalizeLegacyTags(dom);
+  markCustomInlineElements(dom, withLinkTag(editor, inlineTags));
+  const nodes = $generateNodesFromDOM(editor, dom);
+  const selection = $getSelection();
+  if ($isRangeSelection(selection)) {
+    selection.insertNodes(nodes);
+    return;
+  }
+  $getRoot().append(...wrapInlineNodesInParagraphs(nodes));
+}
+
 /** Must run inside `editor.update()`. Replaces the whole document. */
-export function $loadHtml(editor: LexicalEditor, html: string): void {
+export function $loadHtml(editor: LexicalEditor, html: string, inlineTags: ReadonlyArray<string> = []): void {
   const root = $getRoot();
   root.clear();
   const trimmed = html.trim();
@@ -187,7 +207,7 @@ export function $loadHtml(editor: LexicalEditor, html: string): void {
     const dom = new DOMParser().parseFromString(trimmed, 'text/html');
     normalizeLegacyTags(dom);
     unwrapCodeInPre(dom);
-    markCustomInlineElements(dom);
+    markCustomInlineElements(dom, withLinkTag(editor, inlineTags));
     liftCellAlignment(dom);
     const nodes = $generateNodesFromDOM(editor, dom);
     root.append(...wrapInlineNodesInParagraphs(nodes));
@@ -217,14 +237,33 @@ function unwrapCodeInPre(dom: Document): void {
   }
 }
 
+/** The element name of the editor's internal links joins the inline tags the plugins declare. */
+function withLinkTag(editor: LexicalEditor, inlineTags: ReadonlyArray<string>): ReadonlyArray<string> {
+  const tag = internalLinkClassOf(editor)?.tagName;
+  return tag ? [tag, ...inlineTags] : inlineTags;
+}
+
+/** Inline elements of HTML that Lexical's own list of inline tags misses. */
+const INLINE_TAGS = ['font', 'small', 'big', 'dfn', 'bdi', 'bdo', 'data', 'nobr'];
+
+const BLOCK_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr,div,figure,aside,section,article';
+
 /**
  * The importer treats unknown elements as blocks and drops the whitespace
- * around them. Custom link elements are inline, so they get an inline display
- * hint that the importer reads first.
+ * around them, so `a <font>b</font> c` would load as `abc`. Custom link
+ * elements, the inline elements plugins declare in their schema and elements
+ * no plugin knows get an inline display hint that the importer reads first.
+ * A custom element counts as inline when it holds text and no blocks.
  */
-function markCustomInlineElements(dom: Document): void {
-  for (const element of Array.from(dom.body.querySelectorAll<HTMLElement>(InternalLinkNode.tagName))) {
+function markCustomInlineElements(dom: Document, inlineTags: ReadonlyArray<string>): void {
+  const selector = [...INLINE_TAGS, ...inlineTags].join(',');
+  for (const element of Array.from(dom.body.querySelectorAll<HTMLElement>(selector))) {
     element.style.display = 'inline';
+  }
+  for (const element of Array.from(dom.body.querySelectorAll<HTMLElement>('*'))) {
+    if (element.localName.includes('-') && element.textContent !== '' && !element.querySelector(BLOCK_SELECTOR)) {
+      element.style.display = 'inline';
+    }
   }
 }
 

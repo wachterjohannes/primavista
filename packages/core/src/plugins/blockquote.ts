@@ -1,16 +1,14 @@
 import { $createQuoteNode, $isQuoteNode, QuoteNode } from '@lexical/rich-text';
 import { $findMatchingParent } from '@lexical/utils';
 import {
-  $createParagraphNode,
   $getSelection,
-  $isElementNode,
   $isParagraphNode,
   $isRangeSelection,
   COMMAND_PRIORITY_HIGH,
-  type ElementNode,
   INSERT_PARAGRAPH_COMMAND,
   type LexicalNode,
 } from 'lexical';
+import { $wrapLooseInline } from '../blocks';
 import { icons } from '../icons';
 import type { PrimavistaPlugin } from '../types';
 
@@ -27,22 +25,7 @@ export function blockquote(): PrimavistaPlugin {
     name: 'blockquote',
     nodes: [QuoteNode],
     register: ({ editor }) => {
-      const unregisterTransform = editor.registerNodeTransform(QuoteNode, (quote) => {
-        const children = quote.getChildren();
-        if (children.every(isBlock)) return;
-        let paragraph: ElementNode | null = null;
-        for (const child of children) {
-          if (isBlock(child)) {
-            paragraph = null;
-            continue;
-          }
-          if (!paragraph) {
-            paragraph = $createParagraphNode();
-            child.insertBefore(paragraph);
-          }
-          paragraph.append(child);
-        }
-      });
+      const unregisterTransform = editor.registerNodeTransform(QuoteNode, $wrapLooseInline);
       const unregisterEnter = editor.registerCommand(
         INSERT_PARAGRAPH_COMMAND,
         () => {
@@ -97,10 +80,6 @@ export function blockquote(): PrimavistaPlugin {
       },
     ],
   };
-}
-
-function isBlock(node: LexicalNode): boolean {
-  return $isElementNode(node) && !node.isInline();
 }
 
 function $getSelectedQuote(): QuoteNode | null {

@@ -27,6 +27,10 @@ import {
     suluPreset,
     suluTranslationKey,
     suluValueToHtml,
+    describeDiscarded,
+    serverRemoves,
+    SULU_DEFAULT_CONFIG,
+    unallowedElements,
 } from '@primavista/sulu';
 import '@primavista/core/primavista.css';
 import '@primavista/sulu/sulu.css';
@@ -50,6 +54,9 @@ type Props = {...TextEditorProps, config?: TextEditorConfig};
 
 const DEFAULT_TARGET = SULU_DEFAULT_TARGET;
 
+// One console warning per element, every editor on the page would repeat it otherwise.
+const warnedElements: Set<string> = new Set();
+
 @observer
 class PrimavistaTextEditor extends React.Component<Props> {
     // Internal link overlay state, one overlay per registered link type.
@@ -61,6 +68,12 @@ class PrimavistaTextEditor extends React.Component<Props> {
     @observable title: ?string = undefined;
     defaultText: ?string = undefined;
     internalDialog: ?Object = undefined;
+
+    // Elements of the loaded value the editor cannot write back. Saving would remove them.
+    @observable discarded: Array<string> = [];
+    // The part of it the server removes on save whatever the field lock says.
+    @observable removedByServer: Array<string> = [];
+    @observable locked: boolean = false;
 
     // External link overlay state.
     @observable externalOpen: boolean = false;
@@ -166,10 +179,43 @@ class PrimavistaTextEditor extends React.Component<Props> {
         return names.length ? names : undefined;
     }
 
+    // Sulu strips what the config does not allow when the value is saved, so
+    // an element a project plugin writes needs a tag in the config or in
+    // primavista_sulu. Returns the elements that have none.
+    warnAboutUnallowedElements(plugins: Array<Object>): Array<string> {
+        const allowed = [
+            ...(this.config.tags || SULU_DEFAULT_CONFIG.tags),
+            ...primavistaPluginRegistry.serverTags,
+        ];
+
+        return unallowedElements(plugins, allowed).filter((tag) => {
+            if (warnedElements.has(tag)) {
+                return false;
+            }
+            warnedElements.add(tag);
+
+            return true;
+        });
+    }
+
     createPlugins(): Array<Object> {
         const providers = linkTypeRegistry.getKeys()
             .filter((key) => key !== 'external')
             .map((key) => ({key, label: linkTypeRegistry.getTitle(key)}));
+
+        const projectPlugins = primavistaPluginRegistry.create({
+            config: this.config,
+            hasConfig: Boolean(this.props.config),
+            options: this.props.options || {},
+        });
+        const warned = this.warnAboutUnallowedElements(projectPlugins);
+        if (warned.length > 0) {
+            // eslint-disable-next-line no-console
+            console.warn(
+                'Primavista: the plugins write <' + warned.join('>, <') + '>, which the server removes on save. '
+                + 'Allow the tags in primavista_sulu.tags, primavista_sulu.elements or the text editor config.'
+            );
+        }
 
         const plugins = suluPlugins({
             config: this.config,
@@ -179,7 +225,7 @@ class PrimavistaTextEditor extends React.Component<Props> {
             openExternalLinkDialog: this.handleOpenExternalDialog,
             describeInternalLink: ({provider, href}) => `${linkTypeRegistry.getTitle(provider)}: ${href}`,
             autoformat: this.autoformat,
-            plugins: primavistaPluginRegistry.create({config: this.config, options: this.props.options || {}}),
+            plugins: projectPlugins,
         });
         if (this.wordCountOptions) {
             plugins.push(wordCount(this.wordCountOptions));
@@ -194,6 +240,39 @@ class PrimavistaTextEditor extends React.Component<Props> {
     toEditorValue(value: ?string): string {
         return suluValueToHtml(value, this.enterMode);
     }
+
+    // `on_discard` param: "readonly" (default) locks the field so the stored value stays
+    // untouched, "warn" only logs.
+    get lockOnDiscard(): boolean {
+        return this.param('on_discard') !== 'warn';
+    }
+
+    @action handleDiscard = (discarded: $ReadOnlyArray<{tag: string, className?: string, count: number, attributes?: Array<string>}>) => {
+        // Sulu sanitizes every editor value when the document is saved, also one of a locked field.
+        // The lock only protects what the server allows.
+        const removed = serverRemoves(discarded, {
+            tags: [...(this.config.tags || SULU_DEFAULT_CONFIG.tags), ...primavistaPluginRegistry.serverTags],
+            attributes: this.config.attributes || SULU_DEFAULT_CONFIG.attributes,
+        });
+        this.discarded = discarded.map(describeDiscarded);
+        this.removedByServer = removed.map(describeDiscarded);
+        this.locked = this.lockOnDiscard && removed.length < discarded.length;
+        if (this.discarded.length > 0) {
+            // eslint-disable-next-line no-console
+            console.warn(
+                'Primavista: the value has <' + this.discarded.join('>, <') + '> and no loaded plugin keeps it. '
+                + (this.locked ? 'The field is read only. ' : '')
+                + (this.removedByServer.length > 0
+                    ? 'Saving removes <' + this.removedByServer.join('>, <') + '> because the server does not allow it.'
+                    : 'The stored value is not changed.')
+            );
+        }
+    };
+
+    handlePluginError = (name: string, error: Error) => {
+        // eslint-disable-next-line no-console
+        console.error('Primavista: the plugin "' + name + '" failed to register and was skipped.', error);
+    };
 
     handleChange = (html: string) => {
         const {onChange} = this.props;
@@ -337,9 +416,11 @@ class PrimavistaTextEditor extends React.Component<Props> {
             <Fragment>
                 <Editor
                     aria-label={translate('sulu_admin.text_editor')}
-                    disabled={disabled}
+                    disabled={disabled || this.locked}
                     onBlur={onBlur}
                     onChange={this.handleChange}
+                    onDiscard={this.handleDiscard}
+                    onPluginError={this.handlePluginError}
                     onFocus={this.handleFocus}
                     onReady={this.handleReady}
                     plugins={this.plugins}
@@ -347,6 +428,16 @@ class PrimavistaTextEditor extends React.Component<Props> {
                     value={this.toEditorValue(value)}
                     {...suluPreset()}
                 />
+                {this.locked && (
+                    <p className="pv-discard-notice" role="alert">
+                        {translate('sulu_admin.primavista.discarded')} {this.discarded.join(', ')}
+                    </p>
+                )}
+                {this.removedByServer.length > 0 && (
+                    <p className="pv-discard-notice" role="alert">
+                        {translate('sulu_admin.primavista.discarded_removed')} {this.removedByServer.join(', ')}
+                    </p>
+                )}
                 {linkTypeRegistry.getKeys().filter((key) => key !== 'external').map((key) => {
                     const LinkOverlay = linkTypeRegistry.getOverlay(key);
 

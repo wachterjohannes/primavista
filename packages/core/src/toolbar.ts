@@ -169,9 +169,11 @@ export function createToolbar(
       });
       const rect = button.getBoundingClientRect();
       const barRect = bar.getBoundingClientRect();
-      list.style.left = `${rect.left - barRect.left}px`;
       list.style.top = `${rect.bottom - barRect.top}px`;
       bar.appendChild(list);
+      // A button near the right edge would push its menu out of a narrow viewport.
+      const maxLeft = Math.max(0, bar.clientWidth - list.offsetWidth);
+      list.style.left = `${Math.min(rect.left - barRect.left, maxLeft)}px`;
       button.setAttribute('aria-expanded', 'true');
       openMenu = { element: button, list };
       document.addEventListener('mousedown', onDocumentMouseDown, true);

@@ -1,19 +1,23 @@
 import {
   alignment,
   autoformat,
+  blockElement,
   blockquote,
   codeBlock,
   formatting,
   headings,
   history,
   horizontalRule,
+  inlineElement,
   internalLinks,
   language,
   links,
   lists,
   pasteCleanup,
   tables,
+  voidElement,
   type AutoformatOptions,
+  type DiscardedElement,
   type EditorOptions,
   type HeadingsOptions,
   type InlineFormat,
@@ -195,6 +199,83 @@ export function suluPlugins(options: SuluPluginsOptions): PrimavistaPlugin[] {
   plugins.push(pasteCleanup());
 
   return plugins;
+}
+
+/**
+ * Whether a project element shows up in the toolbar. Sulu 3.1 passes a text
+ * editor config and an element needs its tag in it. Sulu 3.0 has no such
+ * config, the adapter then builds the default one, whose tag list says
+ * nothing about the project, so every element is offered.
+ */
+export function offersElement(context: { hasConfig: boolean; config?: { tags?: ReadonlyArray<string> } | null }, tag: string): boolean {
+  if (!context.hasConfig) return true;
+  const tags = context.config?.tags;
+  return !Array.isArray(tags) || tags.includes(tag);
+}
+
+/** One entry of `primavista_sulu.elements`, the way the bundle sends it to the admin. */
+export interface SuluElement {
+  tag: string;
+  class?: string | null;
+  attributes?: ReadonlyArray<string>;
+  label: string;
+  /** `inline` marks text, `block` wraps paragraphs and other blocks, `void` is a placeholder without content. */
+  kind?: 'inline' | 'block' | 'void';
+}
+
+/**
+ * The plugin for an element a project declares in the bundle config. A void
+ * element shows its label in the editor, the stored element stays empty.
+ */
+export function suluElement({ tag, class: className, attributes = [], label, kind = 'inline' }: SuluElement): PrimavistaPlugin {
+  const options = {
+    name: className ? `${tag}-${className}` : tag,
+    tag,
+    attributes,
+    toolbar: { label },
+    ...(className ? { className } : {}),
+  };
+  if (kind === 'block') return blockElement(options);
+  if (kind === 'void') return voidElement({ ...options, render: (element) => { element.textContent = label; } });
+  return inlineElement(options);
+}
+
+/** A readable name for a discarded element: `mark.yellow`, or `h2[id]` when only attributes go. */
+export function describeDiscarded({ tag, className, attributes }: DiscardedElement): string {
+  return attributes ? `${tag}${className ? `.${className}` : ''}[${attributes.join(' ')}]` : `${tag}${className ? `.${className}` : ''}`;
+}
+
+/**
+ * What the server removes on save from the elements the editor cannot keep.
+ * Sulu's data mapper sanitizes every editor value of a document when it is
+ * saved, also one of a locked field. A field lock therefore only protects what
+ * the server allows. The rest goes on the next save, for example markup from
+ * CKEditor days that neither the editor nor the server knows.
+ */
+export function serverRemoves(
+  discarded: ReadonlyArray<DiscardedElement>,
+  allowed: { tags: ReadonlyArray<string>; attributes: ReadonlyArray<string> },
+): DiscardedElement[] {
+  return discarded.filter((entry) =>
+    entry.attributes ? entry.attributes.some((name) => !allowed.attributes.includes(name)) : !allowed.tags.includes(entry.tag),
+  );
+}
+
+/**
+ * The elements the plugins write that the server would strip on save. A
+ * plugin declares its markup in `schema`, the server allows tags through the
+ * text editor config and `primavista_sulu`. Elements outside of that lose
+ * their markup without a message, so the adapter warns with this list.
+ */
+export function unallowedElements(plugins: ReadonlyArray<PrimavistaPlugin>, allowedTags: Iterable<string>): string[] {
+  const allowed = new Set(allowedTags);
+  const tags = new Set<string>();
+  for (const plugin of plugins) {
+    for (const element of plugin.schema?.elements ?? []) {
+      if (!allowed.has(element.tag)) tags.add(element.tag);
+    }
+  }
+  return [...tags];
 }
 
 /**

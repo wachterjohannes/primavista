@@ -98,6 +98,8 @@ export type Translate = (key: string, fallback: string) => string;
 
 export interface PluginContext {
   editor: LexicalEditor;
+  /** The Primavista editor, with `insertText`, `insertHtml`, `getSelectedText` and `toggleFormat`, so plugins need no `editor.update()` for the common actions. */
+  primavista: PrimavistaEditor;
   translate: Translate;
   /** The outer editor element (`.pv-editor`). */
   container: HTMLElement;
@@ -107,6 +109,33 @@ export interface PluginContext {
   balloon: BalloonApi;
   /** What the structural plugins of this editor declared in `allows`, merged. */
   allowed: PluginAllows;
+  /** The markup the plugins of this editor declared in `schema`, merged. */
+  schema: Required<PluginSchema>;
+}
+
+/** An element a plugin writes, beyond what the built-in plugins cover. */
+export interface SchemaElement {
+  tag: string;
+  /**
+   * `inline` sits inside text, `block` wraps whole blocks, `void` is a block
+   * without content. Defaults to `inline`.
+   */
+  kind?: 'inline' | 'block' | 'void';
+  /** Attributes the element may carry. Paste cleanup and sanitizers keep these and drop the rest. */
+  attributes?: ReadonlyArray<string>;
+  /** Only elements with this class count. Needed to claim a common tag such as `span`. */
+  className?: string;
+  /** Only elements with all of these attributes count. */
+  requires?: ReadonlyArray<string>;
+}
+
+/**
+ * The markup a plugin writes, declared once as data. Paste cleanup keeps these
+ * elements, and `getSchema(plugins)` hands the same list to a server-side
+ * sanitizer. The helpers such as `inlineElement` fill it in.
+ */
+export interface PluginSchema {
+  elements?: ReadonlyArray<SchemaElement>;
 }
 
 /**
@@ -139,6 +168,8 @@ export interface PrimavistaPlugin {
   toolbar?: ReadonlyArray<ToolbarItem>;
   /** What this plugin offers, see `PluginAllows`. Spreading a plugin keeps it. */
   allows?: PluginAllows;
+  /** The markup this plugin writes, see `PluginSchema`. */
+  schema?: PluginSchema;
 }
 
 /** Knobs for the HTML the editor emits. Defaults match CKEditor's plain output. */
@@ -171,12 +202,60 @@ export interface EditorOptions {
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
   onError?: (error: Error) => void;
+  /**
+   * A plugin was skipped: it threw while registering, or it brings node
+   * classes from a second copy of Lexical. The editor keeps running without it
+   * and its content still loads. Defaults to `console.error`.
+   *
+   * A plugin that throws in `register` after it added a listener keeps that
+   * listener, because no cleanup comes back. Register everything that can
+   * throw first.
+   */
+  onPluginError?: (pluginName: string, error: Error) => void;
+  /**
+   * Called when loaded HTML holds elements the editor cannot write back, at
+   * creation and on every `setHtml` that changes the list. Saving would remove
+   * them. Called with an empty list when a later `setHtml` loads content that
+   * loses nothing.
+   */
+  onDiscard?: (discarded: ReadonlyArray<DiscardedElement>) => void;
   /** Translates toolbar labels and form strings. Defaults to the English fallback. */
   translate?: Translate;
 }
 
+/**
+ * What is selected, in terms of HTML. Plugins use it for their own toolbar
+ * state and status lines without Lexical.
+ */
+export interface SelectionInfo {
+  /** No text is selected, only a caret. */
+  collapsed: boolean;
+  /** The selected text, empty for a caret. */
+  text: string;
+  /** Inline formats the selection has. */
+  formats: ReadonlyArray<'bold' | 'italic' | 'underline' | 'strikethrough' | 'subscript' | 'superscript' | 'code'>;
+  /** The tag of the top-level block around the selection, for example `p`, `h2` or `ul`. */
+  block: string | null;
+  /** The elements around the start of the selection as the editor writes them, innermost first. Includes helper elements such as `mark` or `abbr`. */
+  ancestors: ReadonlyArray<{ tag: string; attributes: Readonly<Record<string, string>> }>;
+}
+
+/**
+ * Something the loaded HTML had and the editor cannot write back. Without
+ * `attributes` the whole element goes, `count` of them. With `attributes` the
+ * element stays and these attributes are removed from it.
+ */
+export interface DiscardedElement {
+  tag: string;
+  className?: string;
+  count: number;
+  attributes?: string[];
+}
+
 export type EditorEventMap = {
   change: (html: string) => void;
+  /** The selection moved or changed what it covers. `null` when the editor has no selection. */
+  selectionchange: (selection: SelectionInfo | null) => void;
   focus: () => void;
   blur: () => void;
 };
@@ -189,9 +268,31 @@ export interface PrimavistaEditor {
   readonly toolbar: ToolbarApi;
   readonly balloon: BalloonApi;
   getHtml(): string;
+  /** Elements of the last loaded HTML that the editor cannot write back. Empty when nothing would be lost. */
+  getDiscarded(): ReadonlyArray<DiscardedElement>;
+  /** Names of plugins that threw while registering. */
+  readonly failedPlugins: ReadonlyArray<string>;
   /** Replaces the document. Does not emit `change` and is not undoable. */
   setHtml(html: string): void;
   isEmpty(): boolean;
+  /** Inserts plain text at the selection, replacing a selected range. Without a selection it goes to the end of the document. Undoable. */
+  insertText(text: string): void;
+  /**
+   * Inserts HTML at the selection, or at the end without one, parsed with the
+   * editor's own import rules, so elements no plugin knows are reduced to
+   * their content. Undoable.
+   */
+  insertHtml(html: string): void;
+  /** The plain text of the current selection, empty when nothing is selected. */
+  getSelectedText(): string;
+  /**
+   * What is selected, or null without a selection. Safe to call inside
+   * `isActive`, `isDisabled` and `getValue` of a toolbar item, so a plugin can
+   * set its pressed state without Lexical.
+   */
+  getSelection(): SelectionInfo | null;
+  /** Toggles an inline format on the selection, as the toolbar button does. */
+  toggleFormat(format: 'bold' | 'italic' | 'underline' | 'strikethrough' | 'subscript' | 'superscript' | 'code'): void;
   focus(): void;
   blur(): void;
   setEditable(editable: boolean): void;
