@@ -243,17 +243,27 @@ function withLinkTag(editor: LexicalEditor, inlineTags: ReadonlyArray<string>): 
   return tag ? [tag, ...inlineTags] : inlineTags;
 }
 
+/** Inline elements of HTML that Lexical's own list of inline tags misses. */
+const INLINE_TAGS = ['font', 'small', 'big', 'dfn', 'bdi', 'bdo', 'data', 'nobr'];
+
+const BLOCK_SELECTOR = 'p,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr,div,figure,aside,section,article';
+
 /**
  * The importer treats unknown elements as blocks and drops the whitespace
- * around them. Custom link elements and the inline elements plugins declare
- * in their schema are inline, so they get an inline display hint that the
- * importer reads first.
+ * around them, so `a <font>b</font> c` would load as `abc`. Custom link
+ * elements, the inline elements plugins declare in their schema and elements
+ * no plugin knows get an inline display hint that the importer reads first.
+ * A custom element counts as inline when it holds text and no blocks.
  */
 function markCustomInlineElements(dom: Document, inlineTags: ReadonlyArray<string>): void {
-  if (inlineTags.length === 0) return;
-  const selector = inlineTags.join(',');
+  const selector = [...INLINE_TAGS, ...inlineTags].join(',');
   for (const element of Array.from(dom.body.querySelectorAll<HTMLElement>(selector))) {
     element.style.display = 'inline';
+  }
+  for (const element of Array.from(dom.body.querySelectorAll<HTMLElement>('*'))) {
+    if (element.localName.includes('-') && element.textContent !== '' && !element.querySelector(BLOCK_SELECTOR)) {
+      element.style.display = 'inline';
+    }
   }
 }
 

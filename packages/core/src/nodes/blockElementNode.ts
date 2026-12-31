@@ -15,6 +15,9 @@ import {
 } from 'lexical';
 import { elementMatches, type ElementMatch } from './match';
 
+/** Start of the Lexical type of every block element. */
+export const BLOCK_TYPE_PREFIX = 'block:';
+
 export type SerializedBlockElementNode = Spread<{ attributes: Record<string, string> }, SerializedElementNode>;
 
 export interface BlockElementSpec {
@@ -50,7 +53,7 @@ export function createBlockElementNode(spec: BlockElementSpec): {
     __attributes: Record<string, string>;
 
     static override getType(): string {
-      return `block:${spec.name}`;
+      return `${BLOCK_TYPE_PREFIX}${spec.name}`;
     }
 
     static override clone(node: Node): Node {

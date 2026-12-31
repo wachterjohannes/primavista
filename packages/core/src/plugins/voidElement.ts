@@ -1,4 +1,4 @@
-import { $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
+import { mergeRegister } from '@lexical/utils';
 import {
   $createNodeSelection,
   $getNearestNodeFromDOMNode,
@@ -9,6 +9,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_LOW,
 } from 'lexical';
+import { $insertBlock } from '../blocks';
 import { createVoidElementNode } from '../nodes/voidElementNode';
 import { assertSafeAttributes, assertSpecificMatch } from '../nodes/match';
 import type { PrimavistaPlugin } from '../types';
@@ -113,7 +114,7 @@ export function voidElement(options: VoidElementOptions): PrimavistaPlugin {
         onClick: (editor) => {
           editor.update(() => {
             if (!$isRangeSelection($getSelection())) return;
-            $insertNodeToNearestRoot($create({ ...(options.defaults ?? {}) }));
+            $insertBlock($create({ ...(options.defaults ?? {}) }));
           });
           editor.focus();
         },

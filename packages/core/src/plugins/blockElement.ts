@@ -1,15 +1,13 @@
 import { $findMatchingParent, mergeRegister } from '@lexical/utils';
 import {
-  $createParagraphNode,
   $getSelection,
-  $isElementNode,
   $isParagraphNode,
   $isRangeSelection,
   COMMAND_PRIORITY_HIGH,
   INSERT_PARAGRAPH_COMMAND,
-  type ElementNode,
   type LexicalNode,
 } from 'lexical';
+import { $wrapLooseInline } from '../blocks';
 import { createBlockElementNode, type BlockElementNode } from '../nodes/blockElementNode';
 import { assertHoldsBlocks, assertSafeAttributes, assertSpecificMatch } from '../nodes/match';
 import type { PrimavistaPlugin } from '../types';
@@ -50,8 +48,6 @@ export function blockElement(options: BlockElementOptions): PrimavistaPlugin {
     match,
   });
 
-  const isBlock = (node: LexicalNode): boolean => $isElementNode(node) && !node.isInline();
-
   const $selected = (): BlockElementNode | null => {
     const selection = $getSelection();
     if (!$isRangeSelection(selection)) return null;
@@ -76,22 +72,7 @@ export function blockElement(options: BlockElementOptions): PrimavistaPlugin {
     },
     register: ({ editor }) =>
       mergeRegister(
-        editor.registerNodeTransform(Node, (node) => {
-          const children = node.getChildren();
-          if (children.every(isBlock)) return;
-          let paragraph: ElementNode | null = null;
-          for (const child of children) {
-            if (isBlock(child)) {
-              paragraph = null;
-              continue;
-            }
-            if (!paragraph) {
-              paragraph = $createParagraphNode();
-              child.insertBefore(paragraph);
-            }
-            paragraph.append(child);
-          }
-        }),
+        editor.registerNodeTransform(Node, $wrapLooseInline),
         editor.registerCommand(
           INSERT_PARAGRAPH_COMMAND,
           () => {

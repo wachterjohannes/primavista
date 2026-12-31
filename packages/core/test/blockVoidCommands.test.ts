@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { blockElement, defaultPlugins, getSchema, voidElement, type PrimavistaEditor } from '../src';
+import { blockElement, blockquote, defaultPlugins, getSchema, horizontalRule, voidElement, type PrimavistaEditor } from '../src';
 import { button, mount, paste, selectAll } from '../src/testing';
 
 const aside = blockElement({ name: 'aside', tag: 'aside', attributes: ['data-tone'], toolbar: { label: 'Aside' } });
@@ -137,6 +137,42 @@ describe('in the editor only', () => {
 
   it('refuses to wrap blocks in an element that cannot hold them', () => {
     expect(() => blockElement({ name: 'lead', tag: 'p', className: 'lead' })).toThrow('cannot wrap blocks in <p>');
+  });
+});
+
+describe('a block without content inside a wrapper', () => {
+  const plugins = [...defaultPlugins(), blockquote(), horizontalRule(), aside, newsletter];
+  const placeholder = '<div data-widget="newsletter"></div>';
+
+  it.each([
+    `<aside><p>a</p>${placeholder}<p>b</p></aside>`,
+    '<aside><hr></aside>',
+    '<blockquote><p>a</p><hr><p>b</p></blockquote>',
+    `<blockquote>${placeholder}</blockquote>`,
+  ])('loads unchanged: %s', (html) => {
+    const editor = setup(plugins);
+    editor.setHtml(html);
+    expect(editor.getHtml()).toBe(html);
+  });
+
+  it.each([
+    ['aside', 'newsletter', placeholder],
+    ['aside', 'horizontal-rule', '<hr>'],
+    ['blockquote', 'horizontal-rule', '<hr>'],
+  ])('is inserted into the %s and does not split it: %s', (tag, id, inserted) => {
+    const editor = setup(plugins);
+    editor.setHtml(`<${tag}><p>abc</p></${tag}>`);
+    selectAll(editor);
+    button(editor, id).click();
+    expect(editor.getHtml()).toBe(`<${tag}><p>abc</p>${inserted}<p><br></p></${tag}>`);
+  });
+
+  it('goes after a list in the wrapper and leaves the list whole', () => {
+    const editor = setup(plugins);
+    editor.setHtml('<aside><ul><li>a</li><li>b</li></ul></aside>');
+    selectAll(editor);
+    button(editor, 'newsletter').click();
+    expect(editor.getHtml()).toBe(`<aside><ul><li>a</li><li>b</li></ul>${placeholder}<p><br></p></aside>`);
   });
 });
 
