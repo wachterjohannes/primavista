@@ -3,6 +3,7 @@
  * past its budget. Run after `pnpm build`. The budgets sit about 10 % above
  * the sizes after decisions 34, 36, 39, 43 and 51 (terser, autoformat, paste
  * cleanup, block plugins, project elements), raise them on purpose, not to make CI green.
+ * Lexical 0.54 added about 17 KB raw and 6 KB gzip to the two bundles that contain it.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,12 +18,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * as soon as a package has a second entry point.
  */
 const BUDGETS = [
-  { file: 'bundles/ux-bundle/assets/dist/controller.js', raw: 495, gzip: 155 },
+  { file: 'bundles/ux-bundle/assets/dist/controller.js', raw: 525, gzip: 163 },
   { file: 'bundles/ux-bundle/assets/dist/primavista.css', raw: 11.5, gzip: 3.1 },
   { file: 'packages/core/dist/index.js', raw: 160, gzip: 36, chunks: true },
   { file: 'packages/react/dist/index.js', raw: 3.1, gzip: 1.05 },
   { file: 'packages/sulu/dist/index.js', raw: 6.8, gzip: 2.3 },
-  { file: 'demo/assets/build/react-island.js', raw: 660, gzip: 208 },
+  { file: 'demo/assets/build/react-island.js', raw: 680, gzip: 215 },
 ];
 
 const kb = (bytes) => (bytes / 1024).toFixed(2);
