@@ -18,10 +18,15 @@ export default defineConfig({
   // The demo specs run in Chromium. The editorial kit runs in Chromium and Firefox,
   // the helpers and paste handling are where browsers differ. See the issue about other browsers.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /kit\.spec\.ts/ },
+    // A phone: touch, a narrow viewport and the toolbar on several rows.
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /(kit|mobile)\.spec\.ts/ },
     // Not part of the normal CI yet, see the WebKit issue. The canary turns it on.
-    ...(process.env['PV_WEBKIT'] ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /kit\.spec\.ts/ }] : []),
+    ...(process.env['PV_WEBKIT'] ? [
+          { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /kit\.spec\.ts/ },
+          { name: 'mobile-webkit', use: { ...devices['iPhone 15'] }, testMatch: /mobile\.spec\.ts/ },
+        ] : []),
   ],
   webServer: [
     {

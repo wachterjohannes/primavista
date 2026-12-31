@@ -41,7 +41,7 @@ jobs:
       - run: composer install --no-interaction --working-dir=demo
       - run: pnpm e2e
       - name: WebKit
-        run: pnpm e2e --project=webkit
+        run: pnpm e2e --project=webkit --project=mobile-webkit
         env:
           PV_WEBKIT: '1'
       - name: Report the failure
