@@ -29,9 +29,10 @@ async function storedArticle(request: APIRequestContext, id: string): Promise<st
 
 async function save(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Save/ }).first().click();
-  await page.getByText('Save and publish').click();
-  await expect(page.getByText(/saved|published/i).first()).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
-  await page.waitForTimeout(2500);
+  // Sulu 3.1 renamed the publishing entries, the draft entry is the same in 3.0 and 3.1.
+  const saved = page.waitForResponse((r) => r.url().includes('/admin/api/pages/') && r.request().method() === 'PUT');
+  await page.getByText('Save as draft').click();
+  expect((await saved).ok()).toBe(true);
 }
 
 async function selectBack(page: Page, count: number): Promise<void> {
@@ -61,6 +62,12 @@ test.afterEach(() => {
 
 async function openHomepage(page: Page): Promise<string> {
   const id = await homepageId(page.request);
+  // A draft is enough to test saving, and 3.1 publishes only with SEO data.
+  // The last test leaves a value that locks the field, a second run has to start clean.
+  const reset = await page.request.put(`/admin/api/pages/${id}?webspace=${WEBSPACE}&locale=${LOCALE}&action=draft`, {
+    data: { template: 'homepage', title: 'Website', url: '/', article: '<p>Start</p>' },
+  });
+  expect(reset.ok(), await reset.text()).toBe(true);
   await page.goto(`/admin/#/webspaces/${WEBSPACE}/pages/${LOCALE}/${id}/content`);
   await editor(page).waitFor();
   await page.waitForTimeout(1000);
@@ -118,8 +125,8 @@ test('a note around a paragraph and a placeholder survive the save', async ({ pa
   await save(page);
 
   const stored = await storedArticle(page.request, id);
-  expect(stored).toContain('<aside class="note"><p>Remember this</p>');
-  expect(stored).toContain('<div class="newsletter"></div>');
+  expect(stored).toContain('<aside class="note"><p>Remember this</p><div class="newsletter"></div>');
+  expect(stored.match(/<aside/g)).toHaveLength(1);
 
   await page.reload();
   await editor(page).waitFor();
@@ -129,7 +136,7 @@ test('a note around a paragraph and a placeholder survive the save', async ({ pa
 
 test('the server removes markup the project did not allow', async ({ page }) => {
   const id = await openHomepage(page);
-  const response = await page.request.put(`/admin/api/pages/${id}?webspace=${WEBSPACE}&locale=${LOCALE}&action=publish`, {
+  const response = await page.request.put(`/admin/api/pages/${id}?webspace=${WEBSPACE}&locale=${LOCALE}&action=draft`, {
     data: { template: 'homepage', title: 'Website', url: '/', article: '<p>ok <mark class="yellow">a</mark><script>alert(1)</script><mark class="unknown" onclick="x()">b</mark></p>' },
   });
   expect(response.ok()).toBe(true);
@@ -142,7 +149,7 @@ test('the server removes markup the project did not allow', async ({ page }) => 
 test('a value the editor cannot keep locks the field and stays untouched', async ({ page }) => {
   const id = await homepageId(page.request);
   const html = '<p>plain <mark>stays</mark></p>';
-  const response = await page.request.put(`/admin/api/pages/${id}?webspace=${WEBSPACE}&locale=${LOCALE}&action=publish`, {
+  const response = await page.request.put(`/admin/api/pages/${id}?webspace=${WEBSPACE}&locale=${LOCALE}&action=draft`, {
     data: { template: 'homepage', title: 'Website', url: '/', article: html },
   });
   expect(response.ok()).toBe(true);
