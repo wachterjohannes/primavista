@@ -37,7 +37,7 @@
   },
   {
     "name": "table",
-    "html": "<figure class=\"table\"><table><thead><tr><th>H</th><th>H</th><th></th></tr></thead><tbody><tr><td>a</td><td colspan=\"2\">b</td></tr></tbody></table></figure>"
+    "html": "<figure class=\"table\"><table><thead><tr><th>H</th><th colspan=\"2\">H</th></tr></thead><tbody><tr><td>a</td><td colspan=\"2\">b</td></tr></tbody></table></figure>"
   },
   {
     "name": "table with empty cells",

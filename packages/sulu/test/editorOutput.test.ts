@@ -25,7 +25,7 @@ const INPUTS: Record<string, string> = {
   'sulu link': '<p><sulu-link href="abc-123?x=1#top" provider="page" target="_self" title="Home">Home</sulu-link></p>',
   'sulu link with validation state': '<p><sulu-link href="abc" provider="media" sulu-validation-state="unpublished">File</sulu-link></p>',
   alignment: '<p style="text-align: center;">c</p><p style="text-align: right;">r</p><p style="text-align: justify;">j</p>',
-  table: '<figure class="table"><table><thead><tr><th>H</th><th>H</th></tr></thead><tbody><tr><td>a</td><td colspan="2">b</td></tr></tbody></table></figure>',
+  table: '<figure class="table"><table><thead><tr><th>H</th><th colspan="2">H</th></tr></thead><tbody><tr><td>a</td><td colspan="2">b</td></tr></tbody></table></figure>',
   'table with empty cells': '<figure class="table"><table><tbody><tr><td></td><td>x</td></tr></tbody></table></figure>',
   'empty paragraphs': '<p>a</p><p>&nbsp;</p><p></p><p><br></p><p>b</p>',
   whitespace: '<p>  leading and   inner  </p><p>trailing </p>',
