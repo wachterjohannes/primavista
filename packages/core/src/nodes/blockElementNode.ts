@@ -82,7 +82,8 @@ export function createBlockElementNode(spec: BlockElementSpec): {
     override createDOM(config: EditorConfig): HTMLElement {
       const element = document.createElement(spec.tag);
       apply(element, this.__attributes);
-      addClassNamesToElement(element, config.theme[`block-${spec.name}`]);
+      // `pv-block` lives in the editor only, exportDOM builds its own element.
+      addClassNamesToElement(element, 'pv-block', config.theme[`block-${spec.name}`]);
       return element;
     }
 

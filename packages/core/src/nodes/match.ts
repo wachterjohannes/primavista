@@ -28,6 +28,21 @@ export const FORBIDDEN_TAGS = new Set([
   'script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'form', 'input', 'button', 'textarea', 'select', 'svg', 'math', 'template',
 ]);
 
+/**
+ * Elements that cannot wrap blocks: a browser closes a `<p>` before a nested
+ * `<p>`, and lists and tables only take their own parts. The Sulu bundle has
+ * the same list, `NO_BLOCK_TAGS`.
+ */
+export const NO_BLOCK_TAGS = new Set([
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'hr', 'br', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th',
+]);
+
+/** Throws when the element cannot hold paragraphs and other blocks. */
+export function assertHoldsBlocks(helper: string, name: string, tag: string): void {
+  if (!NO_BLOCK_TAGS.has(tag)) return;
+  throw new Error(`Primavista: ${helper}("${name}") cannot wrap blocks in <${tag}>, HTML does not allow blocks inside it.`);
+}
+
 /** Attributes a helper may keep. Event handlers, `style`, `class` and `srcdoc` never. */
 export function assertSafeAttributes(helper: string, name: string, tag: string, attributes: ReadonlyArray<string>): void {
   for (const attribute of attributes) {

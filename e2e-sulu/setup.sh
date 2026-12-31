@@ -42,6 +42,8 @@ primavista_sulu:
     elements:
         - { tag: mark, class: yellow, label: Highlight }
         - { tag: abbr, attributes: [title], label: Abbreviation }
+        - { tag: aside, class: note, kind: block, label: Note }
+        - { tag: div, class: newsletter, kind: void, label: Newsletter }
 YAML
 
 # Sulu 3.1 has text editor configs. An element is offered only when its tag is in the config of the field,
@@ -56,6 +58,8 @@ sulu_admin:
                 tags:
                     mark: true
                     abbr: true
+                    aside: true
+                    div: true
                 attributes:
                     title: true
 YAML

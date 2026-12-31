@@ -155,12 +155,13 @@
 
 .pv-link-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
 .pv-input {
-  flex: 1 1 auto;
+  flex: 1 1 12em;
   min-width: 0;
   height: 30px;
   padding: 0 8px;
@@ -300,6 +301,34 @@
 .pv-underline.pv-strikethrough { text-decoration: underline line-through; }
 .pv-subscript { vertical-align: sub; font-size: 0.8em; }
 .pv-superscript { vertical-align: super; font-size: 0.8em; }
+
+/* Elements of the project, from blockElement() and voidElement(). :where() keeps the project's own styles stronger. */
+
+:where(.pv-block) {
+  margin: 0 0 0.75em;
+  padding: 0.5em 0.75em;
+  border: 1px dashed var(--pv-border);
+  border-radius: 4px;
+}
+
+:where(.pv-block > :last-child) {
+  margin-bottom: 0;
+}
+
+:where(.pv-void) {
+  min-height: 1.5em;
+  margin: 0 0 0.75em;
+  padding: 0.5em 0.75em;
+  border: 1px dashed var(--pv-border);
+  border-radius: 4px;
+  color: var(--pv-muted);
+  cursor: default;
+}
+
+.pv-void--selected {
+  outline: 2px solid var(--pv-accent);
+  outline-offset: 2px;
+}
 
 /* Tables */
 

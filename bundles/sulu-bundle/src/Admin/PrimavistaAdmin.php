@@ -8,7 +8,7 @@ use Sulu\Bundle\AdminBundle\Admin\Admin;
 
 /**
  * Hands `primavista_sulu.elements` and `primavista_sulu.tags` to the admin
- * JavaScript. It builds one inline element plugin per element and warns when a
+ * JavaScript. It builds one plugin per element and warns when a
  * plugin writes an element the server does not allow. Sulu sends it under the key
  * `primavista` with the rest of the admin config.
  *
@@ -40,6 +40,7 @@ final class PrimavistaAdmin extends Admin
                 'class' => $element['class'],
                 'attributes' => $element['attributes'],
                 'label' => $element['label'] ?? $element['tag'],
+                'kind' => $element['kind'] ?? 'inline',
             ];
         }
 

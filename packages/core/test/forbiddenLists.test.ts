@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FORBIDDEN_TAGS, GENERIC_TAGS } from '../src/nodes/match';
+import { FORBIDDEN_TAGS, GENERIC_TAGS, NO_BLOCK_TAGS } from '../src/nodes/match';
 
 /*
  * The Sulu bundle refuses the same tags as the helpers. The lists live in two
@@ -22,5 +22,9 @@ describe('tag lists of the helpers and the Sulu bundle', () => {
 
   it('treat the same tags as generic', () => {
     expect(phpList('GENERIC_TAGS')).toEqual([...GENERIC_TAGS].sort());
+  });
+
+  it('refuse the same tags as a wrapper around blocks', () => {
+    expect(phpList('NO_BLOCK_TAGS')).toEqual([...NO_BLOCK_TAGS].sort());
   });
 });

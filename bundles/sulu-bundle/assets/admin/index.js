@@ -8,8 +8,7 @@
  * else (link overlays, validation states, enter_mode, translations) goes
  * through Sulu's public registries and stores.
  */
-import {inlineElement} from '@primavista/core';
-import {offersElement} from '@primavista/sulu';
+import {offersElement, suluElement} from '@primavista/sulu';
 import {fieldRegistry, textEditorRegistry} from 'sulu-admin-bundle/containers';
 import {initializer} from 'sulu-admin-bundle/services';
 import PrimavistaTextEditor from './PrimavistaTextEditor';
@@ -41,7 +40,7 @@ initializer.addUpdateConfigHook('sulu_admin', (config: Object, initialized: bool
 });
 
 // The elements of `primavista_sulu.elements` arrive under the key of
-// PrimavistaAdmin. Each becomes an inline element plugin. With Sulu 3.1
+// PrimavistaAdmin. Each becomes a plugin of its kind. With Sulu 3.1
 // configs a config offers it only when it lists the tag, the sanitizer on the
 // server follows the same rule.
 initializer.addUpdateConfigHook('primavista', (config: ?Object, initialized: boolean) => {
@@ -57,26 +56,16 @@ initializer.addUpdateConfigHook('primavista', (config: ?Object, initialized: boo
         ...(Array.isArray(config.elements) ? config.elements.map(({tag}) => tag) : []),
     ]);
 
-    (Array.isArray(config.elements) ? config.elements : []).forEach(({tag, class: className, attributes, label}: {
-        tag: string,
-        class: ?string,
+    (Array.isArray(config.elements) ? config.elements : []).forEach((element: {
         attributes: Array<string>,
+        class: ?string,
+        kind: 'inline' | 'block' | 'void',
         label: string,
+        tag: string,
     }) => {
-        const name = className ? tag + '-' + className : tag;
-        primavistaPluginRegistry.add(({config: textEditorConfig, hasConfig}) => {
-            if (!offersElement({hasConfig, config: textEditorConfig}, tag)) {
-                return undefined;
-            }
-
-            return inlineElement({
-                name,
-                tag,
-                attributes,
-                ...(className ? {className} : {}),
-                toolbar: {label},
-            });
-        });
+        primavistaPluginRegistry.add(({config: textEditorConfig, hasConfig}) =>
+            offersElement({hasConfig, config: textEditorConfig}, element.tag) ? suluElement(element) : undefined
+        );
     });
 });
 

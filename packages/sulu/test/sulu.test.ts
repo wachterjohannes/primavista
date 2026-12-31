@@ -11,6 +11,7 @@ import {
   SULU_DEFAULT_FORMATS,
   SULU_MINI_CONFIG,
   suluConfigFromLegacyOptions,
+  suluElement,
   suluLinks,
   suluPlugins,
   unallowedElements,
@@ -267,6 +268,36 @@ describe('offersElement', () => {
 
   it('offers the element when a config lists no tags', () => {
     expect(offersElement({ hasConfig: true, config: {} }, 'mark')).toBe(true);
+  });
+});
+
+describe('suluElement', () => {
+  const plugins = [
+    suluElement({ tag: 'mark', class: 'yellow', label: 'Highlight' }),
+    suluElement({ tag: 'aside', class: 'note', attributes: ['data-tone'], label: 'Note', kind: 'block' }),
+    suluElement({ tag: 'div', class: 'newsletter', label: 'Newsletter', kind: 'void' }),
+  ];
+
+  it('builds the kind the bundle config names and keeps its markup', () => {
+    expect(plugins.map((plugin) => plugin.schema?.elements?.[0]?.kind ?? 'inline')).toEqual(['inline', 'block', 'void']);
+    const { editor } = mount({ plugins: suluPlugins({ providers, plugins }), ...suluPreset() });
+    const html = '<aside class="note" data-tone="info"><p>A <mark class="yellow">b</mark></p></aside><div class="newsletter"></div><p>c</p>';
+    editor.setHtml(html);
+    expect(editor.getHtml()).toBe(html);
+  });
+
+  it('shows the label of a void element in the editor only', () => {
+    const { editor, container } = mount({ plugins: suluPlugins({ providers, plugins }) });
+    editor.setHtml('<div class="newsletter"></div>');
+    expect(container.querySelector('.newsletter')?.textContent).toBe('Newsletter');
+    expect(editor.getHtml()).toBe('<div class="newsletter"></div>');
+  });
+
+  it('survives enter_mode br', () => {
+    const { editor } = mount({ plugins: suluPlugins({ providers, plugins }), ...suluPreset() });
+    const html = '<aside class="note"><p>a</p><p>b</p></aside><p>c</p>';
+    editor.setHtml(suluValueToHtml(htmlToSuluValue(html, 'br'), 'br'));
+    expect(editor.getHtml()).toBe(html);
   });
 });
 

@@ -93,9 +93,9 @@ primavista_sulu:
     tags: [blockquote, hr]
 ```
 
-### Inline elements without JavaScript
+### Elements without JavaScript
 
-A plain inline element such as `<mark>` needs no plugin. Declare it once in the bundle config. The sanitizer allows it with the listed attributes, and the admin adds a toolbar button that wraps or unwraps the selection:
+A plain element such as `<mark>` or `<aside>` needs no plugin. Declare it once in the bundle config. The sanitizer allows it with the listed attributes, and the admin adds a toolbar button:
 
 ```yaml
 # config/packages/primavista_sulu.yaml
@@ -105,11 +105,21 @@ primavista_sulu:
         - { tag: mark, class: green, label: Green highlight }
         - { tag: abbr, attributes: [title] }
         - { tag: span, class: lead }
+        - { tag: aside, class: note, kind: block, label: Note }
+        - { tag: div, class: newsletter, kind: void, label: Newsletter }
 ```
+
+| `kind` | Element | The button |
+|---|---|---|
+| `inline` (default) | marks text | wraps or unwraps the selection |
+| `block` | holds paragraphs, lists and other blocks | wraps or unwraps the selected blocks |
+| `void` | a placeholder without content, for example for a widget your template renders | inserts it, click selects it, Backspace removes it |
+
+The editor outlines block and void elements and shows the label of a void element. Neither reaches the stored HTML. `block` is refused for elements that cannot hold blocks, such as `p`, `ul` or `td`.
 
 `class` is written on every element and required when content loads, so other elements of the tag stay untouched. Common tags such as `span`, `div` or `a` need a class, the config is rejected otherwise. Event handlers, `style` and `class` are not allowed as attributes, and tags such as `script` or `iframe` are refused. The sanitizer allows `class` on the tag as a whole, since it cannot tell the elements apart by value. With `{ tag: span, class: lead }` every class on every `<span>` survives saving, not only `lead`. That is no script risk, but it is wider than the editor writes.
 
-`attributes` are kept when content loads, pastes or saves. With attributes the toolbar button opens a small form with one field per attribute and edits or removes an existing element when the cursor sits inside it. Label the fields with `sulu_admin.primavista.inlineElement.<tag>.<attribute>`, or `<tag>-<class>` as the name when a class is set.
+`attributes` are kept when content loads, pastes or saves. For an inline element with attributes the toolbar button opens a small form with one field per attribute and edits or removes an existing element when the cursor sits inside it. Block and void elements have no such form, write a plugin with `blockElement()` or `voidElement()` when the editor has to set values. Label the fields with `sulu_admin.primavista.inlineElement.<tag>.<attribute>`, or `<tag>-<class>` as the name when a class is set.
 
 The label defaults to the tag and can be translated with `sulu_admin.primavista.toolbar.<tag>`, or `<tag>-<class>` when a class is set. On Sulu 3.0 every text editor gets the elements. With the text editor configs of Sulu 3.1 a config offers an element only when its `tags` list the tag, on the server and in the admin. The bundle sends the list to the admin through a `sulu.admin` service under the config key `primavista`, which `index.js` reads with an update config hook.
 

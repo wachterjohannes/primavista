@@ -40,6 +40,8 @@ Sulu, and many Symfony projects with it, ship CKEditor 5. Its license got strict
 - **CMS links.** Internal links are stored as `<internal-link href="id?query#anchor" provider="page">`, with a dialog hook so the host shows its own resource picker. External links carry target, title and rel. A balloon under the link offers preview, edit and unlink.
 - **Sulu drop-in.** `composer require primavista/sulu-bundle` and one import in the admin build replace CKEditor, Sulu itself stays untouched. `@primavista/sulu` keeps every Sulu detail out of the core: `suluPlugins()` builds Sulu's toolbar from a text editor config (Sulu 3.0 params and the 3.1 configs), `<sulu-link>` replaces `<internal-link>`, `suluPreset()` writes CKEditor-compatible markup (`figure.table`, `thead`, `&nbsp;`), the Sulu theme matches the admin, `stripParagraphs` and `wrapParagraphs` cover `enter_mode: br`. Clicked through in a running Sulu Admin, see the [screencast](docs/sulu-integration.md#screencast) and [docs/sulu-integration.md](docs/sulu-integration.md).
 - **Typing shortcuts and counts.** `autoformat()` turns `## `, `- `, `1. `, `**bold**` and friends into formatting while typing, limited to what the toolbar offers. `wordCount()` shows words and characters below the content with an optional soft limit.
+- **Your own elements.** `inlineElement()`, `blockElement()` and `voidElement()` add a `<mark>`, an `<aside>` or a widget placeholder without Lexical code. In Sulu a few lines of YAML do the same. See [docs/writing-extensions.md](docs/writing-extensions.md).
+- **No silent loss.** Markup the editor cannot write back is reported before the first save, in Sulu the field locks. A plugin that fails is skipped, the editor keeps running.
 - **Themes.** All colors and spacings are CSS variables. `themes/dark.css` and the Sulu theme in `@primavista/sulu` ship, a theme is a handful of overrides.
 - **Zero build in Symfony.** The Stimulus controller is one self-contained file served by AssetMapper. `composer require`, done.
 - **Translatable.** One `translate(key, fallback)` hook covers the toolbar and every form.
@@ -266,21 +268,23 @@ Activate it with `theme: 'brand'`. `@primavista/sulu/sulu.css` reproduces Sulu A
 
 ## Translations
 
-`createEditor(host, { translate: (key, fallback) => t(key) ?? fallback })` translates toolbar labels (`toolbar.<id>`, `toolbar.<id>.<option>`), the link forms (`link.url`, `link.target`, `link.add`, …) and the word count (`wordCount.words`, `wordCount.characters`, `wordCount.overLimit`). The React component takes the same `translate` prop. The full key set with English and German strings is in [docs/sulu/translations](docs/sulu/translations).
+`createEditor(host, { translate: (key, fallback) => t(key) ?? fallback })` translates toolbar labels (`toolbar.<id>`, `toolbar.<id>.<option>`), the link forms (`link.url`, `link.target`, `link.add`, …) and the word count (`wordCount.words`, `wordCount.characters`, `wordCount.overLimit`). The React component takes the same `translate` prop. The full key set with English and German strings is in [bundles/sulu-bundle/translations](bundles/sulu-bundle/translations).
 
 ## Sizes
 
 | File | Size | Gzip |
 |---|---|---|
-| `bundles/ux-bundle/assets/dist/controller.js` (core, Lexical, tables, links, Markdown shortcuts, paste cleanup, block plugins) | 445 KB | 138 KB |
-| `packages/core/dist/index.js` (Lexical external, not minified) | 118 KB | 28 KB |
-| `packages/sulu/dist/index.js` (not minified) | 5 KB | 2 KB |
+| `bundles/ux-bundle/assets/dist/controller.js` (core, Lexical, tables, links, Markdown shortcuts, paste cleanup, block plugins, element helpers) | 490 KB | 151 KB |
+| `packages/core/dist/index.js` (Lexical external, not minified) | 155 KB | 35 KB |
+| `packages/sulu/dist/index.js` (not minified) | 6 KB | 2 KB |
 
-`pnpm size` checks these files against a budget after `pnpm build`, CI fails when one grows past it. What the controller contains is in decision 34 of [DECISIONS.md](DECISIONS.md), autoformat, paste cleanup and the block plugins added 26 KB, 11 KB and 5 KB (decisions 36, 39 and 43).
+`pnpm size` checks these files against a budget after `pnpm build`, CI fails when one grows past it. What the controller contains is in decision 34 of [DECISIONS.md](DECISIONS.md), autoformat, paste cleanup and the block plugins added 26 KB, 11 KB and 5 KB (decisions 36, 39 and 43), the element helpers and editor commands about 40 KB (decision 46).
 
 ## Documentation
 
 - [docs/sulu-integration.md](docs/sulu-integration.md): replacing CKEditor 5 in Sulu Admin with the bundle, step by step, with a screencast.
+- [docs/writing-extensions.md](docs/writing-extensions.md): adding your own elements and plugins, in three levels.
+- [UPGRADE.md](UPGRADE.md): what a Lexical update means for extension authors.
 - [docs/sulu-requirements.md](docs/sulu-requirements.md): what Sulu uses from CKEditor, read from the source.
 - [bundles/sulu-bundle](bundles/sulu-bundle): the Sulu bundle with the adapter and its Jest test.
 - [RESEARCH.md](RESEARCH.md): the editor landscape and the Symfony UX conventions.

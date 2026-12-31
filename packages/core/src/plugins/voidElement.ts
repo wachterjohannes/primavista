@@ -3,6 +3,7 @@ import {
   $createNodeSelection,
   $getNearestNodeFromDOMNode,
   $getSelection,
+  $isNodeSelection,
   $isRangeSelection,
   $setSelection,
   CLICK_COMMAND,
@@ -11,6 +12,8 @@ import {
 import { createVoidElementNode } from '../nodes/voidElementNode';
 import { assertSafeAttributes, assertSpecificMatch } from '../nodes/match';
 import type { PrimavistaPlugin } from '../types';
+
+const SELECTED_CLASS = 'pv-void--selected';
 
 export interface VoidElementOptions {
   /** Unique name of the plugin, also the toolbar item id and the Lexical node type suffix. */
@@ -70,8 +73,9 @@ export function voidElement(options: VoidElementOptions): PrimavistaPlugin {
         },
       ],
     },
-    register: ({ editor, contentElement }) =>
-      mergeRegister(
+    register: ({ editor, contentElement }) => {
+      let selected: ReadonlyArray<string> = [];
+      return mergeRegister(
         editor.registerCommand(
           CLICK_COMMAND,
           (event) => {
@@ -86,7 +90,18 @@ export function voidElement(options: VoidElementOptions): PrimavistaPlugin {
           },
           COMMAND_PRIORITY_LOW,
         ),
-      ),
+        // Mirror the node selection on the element, the theme styles it.
+        editor.registerUpdateListener(({ editorState }) => {
+          const next = editorState.read(() => {
+            const selection = $getSelection();
+            return $isNodeSelection(selection) ? selection.getNodes().filter($is).map((node) => node.getKey()) : [];
+          });
+          for (const key of selected) editor.getElementByKey(key)?.classList.remove(SELECTED_CLASS);
+          for (const key of next) editor.getElementByKey(key)?.classList.add(SELECTED_CLASS);
+          selected = next;
+        }),
+      );
+    },
   };
   if (toolbar !== false) {
     plugin.toolbar = [

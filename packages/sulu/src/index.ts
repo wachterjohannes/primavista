@@ -1,18 +1,21 @@
 import {
   alignment,
   autoformat,
+  blockElement,
   blockquote,
   codeBlock,
   formatting,
   headings,
   history,
   horizontalRule,
+  inlineElement,
   internalLinks,
   language,
   links,
   lists,
   pasteCleanup,
   tables,
+  voidElement,
   type AutoformatOptions,
   type DiscardedElement,
   type EditorOptions,
@@ -208,6 +211,33 @@ export function offersElement(context: { hasConfig: boolean; config?: { tags?: R
   if (!context.hasConfig) return true;
   const tags = context.config?.tags;
   return !Array.isArray(tags) || tags.includes(tag);
+}
+
+/** One entry of `primavista_sulu.elements`, the way the bundle sends it to the admin. */
+export interface SuluElement {
+  tag: string;
+  class?: string | null;
+  attributes?: ReadonlyArray<string>;
+  label: string;
+  /** `inline` marks text, `block` wraps paragraphs and other blocks, `void` is a placeholder without content. */
+  kind?: 'inline' | 'block' | 'void';
+}
+
+/**
+ * The plugin for an element a project declares in the bundle config. A void
+ * element shows its label in the editor, the stored element stays empty.
+ */
+export function suluElement({ tag, class: className, attributes = [], label, kind = 'inline' }: SuluElement): PrimavistaPlugin {
+  const options = {
+    name: className ? `${tag}-${className}` : tag,
+    tag,
+    attributes,
+    toolbar: { label },
+    ...(className ? { className } : {}),
+  };
+  if (kind === 'block') return blockElement(options);
+  if (kind === 'void') return voidElement({ ...options, render: (element) => { element.textContent = label; } });
+  return inlineElement(options);
 }
 
 /** A readable name for a discarded element: `mark.yellow`, or `h2[id]` when only attributes go. */

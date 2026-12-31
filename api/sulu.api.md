@@ -65,6 +65,22 @@ export function suluConfigFromLegacyOptions(options: {
 }): SuluTextEditorConfig;
 
 // @public
+export interface SuluElement {
+    // (undocumented)
+    attributes?: ReadonlyArray<string>;
+    // (undocumented)
+    class?: string | null;
+    kind?: 'inline' | 'block' | 'void';
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    tag: string;
+}
+
+// @public
+export function suluElement(input: SuluElement): PrimavistaPlugin;
+
+// @public
 export type SuluEnterMode = 'p' | 'br';
 
 // @public

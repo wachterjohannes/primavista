@@ -77,6 +77,8 @@ test('the admin starts with Primavista and the configured elements in the toolba
   await expect(toolbar(page, 'Internal link')).toBeVisible();
   await expect(toolbar(page, 'Highlight')).toBeVisible();
   await expect(toolbar(page, 'Abbreviation')).toBeVisible();
+  await expect(toolbar(page, 'Note')).toBeVisible();
+  await expect(toolbar(page, 'Newsletter')).toBeVisible();
 });
 
 test('a highlight is saved, sanitized by the server and loaded again', async ({ page }) => {
@@ -105,6 +107,24 @@ test('an abbreviation asks for its title and the title survives the save', async
   await save(page);
 
   expect(await storedArticle(page.request, id)).toContain('<abbr title="Hypertext Markup Language">markup</abbr>');
+});
+
+test('a note around a paragraph and a placeholder survive the save', async ({ page }) => {
+  const id = await openHomepage(page);
+  await page.keyboard.type('Remember this');
+  await toolbar(page, 'Note').click();
+  await toolbar(page, 'Newsletter').click();
+  await expect(editor(page).locator('.newsletter')).toHaveText('Newsletter');
+  await save(page);
+
+  const stored = await storedArticle(page.request, id);
+  expect(stored).toContain('<aside class="note"><p>Remember this</p>');
+  expect(stored).toContain('<div class="newsletter"></div>');
+
+  await page.reload();
+  await editor(page).waitFor();
+  await expect(editor(page).locator('aside.note')).toContainText('Remember this');
+  await expect(editor(page).locator('.newsletter')).toHaveText('Newsletter');
 });
 
 test('the server removes markup the project did not allow', async ({ page }) => {

@@ -12,7 +12,7 @@ Start at the lowest level that does the job.
 
 ## Level 1: configuration (Sulu)
 
-An inline element such as `<mark>` needs no JavaScript in a Sulu project:
+An element such as `<mark>` or `<aside>` needs no JavaScript in a Sulu project:
 
 ```yaml
 # config/packages/primavista_sulu.yaml
@@ -21,9 +21,11 @@ primavista_sulu:
         - { tag: mark }
         - { tag: abbr, attributes: [title] }
         - { tag: span, class: lead }
+        - { tag: aside, class: note, kind: block, label: Note }
+        - { tag: div, class: newsletter, kind: void, label: Newsletter }
 ```
 
-The sanitizer allows the element and the admin gets a toolbar button. Common tags such as `span` need a class. With attributes the button opens a small form to enter their values. See the Sulu bundle page for the details.
+The sanitizer allows the element and the admin gets a toolbar button. Common tags such as `span` need a class. `kind` is `inline` (default, marks text), `block` (wraps paragraphs and other blocks) or `void` (a placeholder without content, the editor shows its label). An inline element with attributes opens a small form to enter their values. Use level 2 when a block needs a form, a preview or default attributes. See the Sulu bundle page for the details.
 
 ## Package setup
 

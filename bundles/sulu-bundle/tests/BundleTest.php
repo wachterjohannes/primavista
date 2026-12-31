@@ -74,8 +74,8 @@ final class BundleTest extends TestCase
         self::assertSame('primavista', $admin->getConfigKey());
         self::assertSame(
             ['elements' => [
-                ['tag' => 'mark', 'class' => null, 'attributes' => [], 'label' => 'Highlight'],
-                ['tag' => 'abbr', 'class' => null, 'attributes' => ['title'], 'label' => 'abbr'],
+                ['tag' => 'mark', 'class' => null, 'attributes' => [], 'label' => 'Highlight', 'kind' => 'inline'],
+                ['tag' => 'abbr', 'class' => null, 'attributes' => ['title'], 'label' => 'abbr', 'kind' => 'inline'],
             ], 'tags' => []],
             $admin->getConfig(),
         );
@@ -90,6 +90,8 @@ final class BundleTest extends TestCase
         yield 'dangerous tag' => [['tag' => 'script'], 'cannot be allowed'];
         yield 'event handler' => [['tag' => 'mark', 'attributes' => ['onclick']], 'not allowed'];
         yield 'style' => [['tag' => 'mark', 'attributes' => ['style']], 'not allowed'];
+        yield 'block kind on a paragraph' => [['tag' => 'p', 'class' => 'lead', 'kind' => 'block'], 'cannot wrap blocks'];
+        yield 'unknown kind' => [['tag' => 'aside', 'kind' => 'wrapper'], 'is not allowed for path'];
         yield 'bad name' => [['tag' => 'Mark<'], 'not a valid element name'];
     }
 
@@ -112,6 +114,23 @@ final class BundleTest extends TestCase
         $admin = $container->get('primavista_sulu.admin');
         self::assertInstanceOf(PrimavistaAdmin::class, $admin);
         self::assertCount(3, $admin->getConfig()['elements'] ?? []);
+    }
+
+    public function testBlockAndVoidElementsReachTheSanitizerAndTheAdmin(): void
+    {
+        $container = $this->container(['sanitize' => true, 'elements' => [
+            ['tag' => 'aside', 'class' => 'note', 'kind' => 'block'],
+            ['tag' => 'div', 'class' => 'newsletter', 'kind' => 'void'],
+        ]], null);
+
+        $html = '<aside class="note"><p>a</p></aside><div class="newsletter"></div>';
+        $sanitizers = $container->get('primavista_sulu.text_editor_sanitizers');
+        self::assertInstanceOf(TextEditorSanitizers::class, $sanitizers);
+        self::assertSame($html, $sanitizers->get(null)->sanitize($html));
+
+        $admin = $container->get('primavista_sulu.admin');
+        self::assertInstanceOf(PrimavistaAdmin::class, $admin);
+        self::assertSame(['block', 'void'], array_column($admin->getConfig()['elements'] ?? [], 'kind'));
     }
 
     public function testTheAdminAlsoGetsTheServerTags(): void

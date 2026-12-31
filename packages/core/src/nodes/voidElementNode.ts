@@ -94,7 +94,8 @@ export function createVoidElementNode(spec: VoidElementSpec): {
       const element = document.createElement(spec.tag);
       apply(element, this.__attributes);
       const className = config.theme[`void-${spec.name}`];
-      if (className) element.className = [element.className, className].filter(Boolean).join(' ');
+      // `pv-void` lives in the editor only, exportDOM builds its own element.
+      element.className = [element.className, 'pv-void', className].filter(Boolean).join(' ');
       spec.render?.(element, this.__attributes);
       return element;
     }

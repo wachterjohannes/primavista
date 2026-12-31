@@ -111,6 +111,35 @@ describe('matching', () => {
   });
 });
 
+describe('in the editor only', () => {
+  it('marks both kinds for the theme and keeps the marks out of the HTML', () => {
+    const editor = setup();
+    const html = '<aside><p>One</p></aside><div data-widget="newsletter"></div><p>Two</p>';
+    editor.setHtml(html);
+    expect(editor.contentElement.querySelector('aside.pv-block')).not.toBeNull();
+    expect(editor.contentElement.querySelector('div.pv-void')).not.toBeNull();
+    expect(editor.getHtml()).toBe(html);
+  });
+
+  it('shows which void element is selected', async () => {
+    const editor = setup();
+    editor.setHtml('<div data-widget="a"></div><div data-widget="b"></div><p>Text</p>');
+    const [first, second] = [...editor.contentElement.querySelectorAll<HTMLElement>('.pv-void')];
+    first?.click();
+    await Promise.resolve();
+    expect(first?.classList.contains('pv-void--selected')).toBe(true);
+    second?.click();
+    await Promise.resolve();
+    expect(first?.classList.contains('pv-void--selected')).toBe(false);
+    expect(second?.classList.contains('pv-void--selected')).toBe(true);
+    expect(editor.getHtml()).not.toContain('pv-void');
+  });
+
+  it('refuses to wrap blocks in an element that cannot hold them', () => {
+    expect(() => blockElement({ name: 'lead', tag: 'p', className: 'lead' })).toThrow('cannot wrap blocks in <p>');
+  });
+});
+
 describe('schema kinds', () => {
   it('reports the kind of every element', () => {
     expect(getSchema([aside, newsletter]).elements).toEqual([
